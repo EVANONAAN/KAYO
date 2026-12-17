@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/macrodisplay.tsx","./src/context/kayostorecontext.tsx","./src/data/seeddata.ts","./src/panels/adminpanel.tsx","./src/panels/customerpanel.tsx","./src/panels/gympanel.tsx","./src/panels/kitchenpanel.tsx","./src/types/kayo.ts","./src/utils/macros.ts"],"version":"5.8.3"}
