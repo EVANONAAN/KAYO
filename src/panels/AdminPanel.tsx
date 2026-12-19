@@ -3,6 +3,8 @@ import {
   Building2,
   CheckCircle2,
   ChefHat,
+  ChevronDown,
+  ChevronUp,
   ClipboardList,
   Dumbbell,
   Flame,
@@ -35,6 +37,13 @@ export const AdminPanel: React.FC = () => {
   } = useKayoStore();
 
   const [tab, setTab] = useState<AdminTab>('overview');
+  const [openDishCategories, setOpenDishCategories] = useState<
+    Record<MealSlot, boolean>
+  >({
+    Breakfast: false,
+    Lunch: false,
+    Dinner: false,
+  });
   const [showNewMealModal, setShowNewMealModal] = useState(false);
   const [showNewPlanModal, setShowNewPlanModal] = useState(false);
   const [showNewGymModal, setShowNewGymModal] = useState(false);
@@ -653,49 +662,101 @@ export const AdminPanel: React.FC = () => {
                 <Plus size={15} /> Add Dish
               </button>
             </div>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Dish Name</th>
-                    <th>Slot</th>
-                    <th>Diet Category</th>
-                    <th>Macros (kcal / P / C / F / Fiber)</th>
-                    <th>Prep</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {state.meals.map((meal) => (
-                    <tr key={meal.id}>
-                      <td>
-                        <div style={{ fontWeight: 700 }}>{meal.name}</div>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          {meal.ingredients.slice(0, 3).join(' • ')}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {(['Breakfast', 'Lunch', 'Dinner'] as MealSlot[]).map((slot) => {
+                const slotMeals = state.meals.filter((m) => m.slot === slot);
+                const activeCount = slotMeals.filter((m) => m.active).length;
+                const isOpen = openDishCategories[slot];
+
+                return (
+                  <div
+                    key={slot}
+                    className={`category-dropdown ${isOpen ? 'open' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="category-dropdown-trigger"
+                      aria-expanded={isOpen}
+                      onClick={() =>
+                        setOpenDishCategories((prev) => ({
+                          ...prev,
+                          [slot]: !prev[slot],
+                        }))
+                      }
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 16 }}>
+                          {slot} Dishes
+                        </span>
+                        <span className="badge badge-slate">
+                          {slotMeals.length} total
+                        </span>
+                        <span className="badge badge-green">
+                          {activeCount} active
+                        </span>
+                      </div>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          fontSize: 13,
+                          fontWeight: 600,
+                          color: 'var(--kayo-green)',
+                        }}
+                      >
+                        {isOpen ? 'Collapse' : 'View Category'}
+                        {isOpen ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
+                      </span>
+                    </button>
+
+                    {isOpen && (
+                      <div className="category-dropdown-body" style={{ padding: 0, background: '#ffffff' }}>
+                        <div className="table-wrap">
+                          <table>
+                            <thead>
+                              <tr>
+                                <th>Dish Name</th>
+                                <th>Diet Category</th>
+                                <th>Macros (kcal / P / C / F / Fiber)</th>
+                                <th>Prep</th>
+                                <th>Status</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {slotMeals.map((meal) => (
+                                <tr key={meal.id}>
+                                  <td>
+                                    <div style={{ fontWeight: 700 }}>{meal.name}</div>
+                                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                                      {meal.ingredients.slice(0, 3).join(' • ')}
+                                    </div>
+                                  </td>
+                                  <td style={{ fontSize: 12.5 }}>{meal.dietType}</td>
+                                  <td>
+                                    <MacroChips macros={meal.macros} compact />
+                                  </td>
+                                  <td>{meal.prepMinutes}m</td>
+                                  <td>
+                                    <button
+                                      className={`btn btn-sm ${
+                                        meal.active ? 'btn-outline' : 'btn-primary'
+                                      }`}
+                                      onClick={() => toggleMealActive(meal.id)}
+                                    >
+                                      {meal.active ? 'Active' : 'Enable'}
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
-                      </td>
-                      <td>
-                        <span className="badge badge-slate">{meal.slot}</span>
-                      </td>
-                      <td style={{ fontSize: 12.5 }}>{meal.dietType}</td>
-                      <td>
-                        <MacroChips macros={meal.macros} compact />
-                      </td>
-                      <td>{meal.prepMinutes}m</td>
-                      <td>
-                        <button
-                          className={`btn btn-sm ${
-                            meal.active ? 'btn-outline' : 'btn-primary'
-                          }`}
-                          onClick={() => toggleMealActive(meal.id)}
-                        >
-                          {meal.active ? 'Active' : 'Enable'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
