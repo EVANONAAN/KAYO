@@ -1,13 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
   Check,
-  ChevronDown,
-  ChevronUp,
   Flame,
   MapPin,
   PauseCircle,
   PlayCircle,
-  RefreshCw,
   Sliders,
   Sparkles,
   User,
@@ -42,18 +39,6 @@ export const CustomerPanel: React.FC = () => {
   );
   const [tab, setTab] = useState<CustomerTab>('today');
   const [dietFilter, setDietFilter] = useState<DietPreference | 'All'>('All');
-  const [swapSlot, setSwapSlot] = useState<MealSlot | null>(null);
-  const [openMenuCategories, setOpenMenuCategories] = useState<
-    Record<MealSlot, boolean>
-  >({
-    Breakfast: false,
-    Lunch: false,
-    Dinner: false,
-  });
-
-  const toggleMenuCategory = (slot: MealSlot) => {
-    setOpenMenuCategories((prev) => ({ ...prev, [slot]: !prev[slot] }));
-  };
 
   const customer =
     state.customers.find((c) => c.id === selectedCustomerId) ??
@@ -282,12 +267,31 @@ export const CustomerPanel: React.FC = () => {
                       {order && <OrderStatusBadge status={order.status} />}
                     </div>
                     {canSwap ? (
-                      <button
-                        className="btn btn-sm btn-outline"
-                        onClick={() => setSwapSlot(slot)}
+                      <select
+                        aria-label={`Change ${slot} meal`}
+                        value={currentMealIds[slot]}
+                        onChange={(e) =>
+                          setCustomMealForCustomer(customer.id, slot, e.target.value)
+                        }
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: 8,
+                          border: '1px solid var(--border-strong)',
+                          background: '#ffffff',
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                          maxWidth: 230,
+                          cursor: 'pointer',
+                        }}
                       >
-                        <RefreshCw size={13} /> Swap Meal
-                      </button>
+                        {state.meals
+                          .filter((m) => m.slot === slot && m.active)
+                          .map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.name} ({m.macros.protein}g P)
+                            </option>
+                          ))}
+                      </select>
                     ) : (
                       <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
                         Locked (already {order?.status})
@@ -360,27 +364,36 @@ export const CustomerPanel: React.FC = () => {
                     {plan.description}
                   </p>
                   <MacroChips macros={totals} />
-                  <div
+                  <details
                     style={{
                       background: 'var(--bg-subtle)',
                       borderRadius: 10,
-                      padding: 10,
+                      padding: '8px 12px',
                       fontSize: 12.5,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 4,
                     }}
                   >
-                    <div>
-                      <strong>Breakfast:</strong> {b?.name}
+                    <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
+                      View included 3-meal menu
+                    </summary>
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 4,
+                        marginTop: 8,
+                      }}
+                    >
+                      <div>
+                        <strong>Breakfast:</strong> {b?.name}
+                      </div>
+                      <div>
+                        <strong>Lunch:</strong> {l?.name}
+                      </div>
+                      <div>
+                        <strong>Dinner:</strong> {d?.name}
+                      </div>
                     </div>
-                    <div>
-                      <strong>Lunch:</strong> {l?.name}
-                    </div>
-                    <div>
-                      <strong>Dinner:</strong> {d?.name}
-                    </div>
-                  </div>
+                  </details>
                   <button
                     className={`btn ${isSelected ? 'btn-success' : 'btn-primary'}`}
                     onClick={() => selectDefaultPlanForCustomer(customer.id, plan.id)}
@@ -439,7 +452,7 @@ export const CustomerPanel: React.FC = () => {
             />
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="grid-3">
             {(['Breakfast', 'Lunch', 'Dinner'] as MealSlot[]).map((slot) => {
               const slotMeals = state.meals.filter(
                 (m) =>
@@ -447,132 +460,69 @@ export const CustomerPanel: React.FC = () => {
                   m.active &&
                   (dietFilter === 'All' || m.dietType === dietFilter)
               );
-              const selectedMeal = state.meals.find(
-                (m) => m.id === currentMealIds[slot]
-              );
-              const isOpen = openMenuCategories[slot];
+              const selectedMeal =
+                slotMeals.find((m) => m.id === currentMealIds[slot]) ??
+                state.meals.find((m) => m.id === currentMealIds[slot]);
 
               return (
-                <div
-                  key={slot}
-                  className={`category-dropdown ${isOpen ? 'open' : ''}`}
-                >
-                  <button
-                    type="button"
-                    className="category-dropdown-trigger"
-                    aria-expanded={isOpen}
-                    onClick={() => toggleMenuCategory(slot)}
-                  >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 17 }}>
-                          {slot} Menu
-                        </span>
-                        <span className="badge badge-slate">
-                          {slotMeals.length} {slotMeals.length === 1 ? 'dish' : 'dishes'}
-                        </span>
-                        {selectedMeal && (
-                          <span className="badge badge-green">
-                            Selected: {selectedMeal.name}
-                          </span>
-                        )}
-                      </div>
-                      {selectedMeal && (
-                        <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                          {selectedMeal.macros.calories} kcal • {selectedMeal.macros.protein}g P •{' '}
-                          {selectedMeal.macros.carbs}g C • {selectedMeal.macros.fats}g F •{' '}
-                          {selectedMeal.macros.fiber}g Fiber
-                        </div>
-                      )}
-                    </div>
+                <div key={slot} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <h2 style={{ fontSize: 18 }}>{slot}</h2>
+                    <span className="badge badge-slate">
+                      {slotMeals.length} options
+                    </span>
+                  </div>
 
-                    <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: 'var(--kayo-green)',
-                        flexShrink: 0,
+                  <div className="field">
+                    <label htmlFor={`select-${slot}`}>Select {slot} from menu</label>
+                    <select
+                      id={`select-${slot}`}
+                      value={selectedMeal?.id ?? ''}
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          setCustomMealForCustomer(customer.id, slot, e.target.value);
+                        }
                       }}
                     >
-                      {isOpen ? 'Hide Menu' : 'Choose Dish'}
-                      {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                    </span>
-                  </button>
-
-                  {isOpen && (
-                    <div className="category-dropdown-body">
                       {slotMeals.length === 0 ? (
-                        <div className="empty-state" style={{ padding: 20 }}>
-                          No {slot.toLowerCase()} dishes match the selected diet filter.
-                        </div>
+                        <option value="">No dishes match filter</option>
                       ) : (
-                        <div className="grid-3">
-                          {slotMeals.map((meal) => {
-                            const isPicked = currentMealIds[slot] === meal.id;
-                            return (
-                              <div
-                                key={meal.id}
-                                className={`selectable-card ${isPicked ? 'selected' : ''}`}
-                              >
-                                <div
-                                  style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'flex-start',
-                                    gap: 8,
-                                  }}
-                                >
-                                  <div style={{ fontWeight: 700, fontSize: 15 }}>
-                                    {meal.name}
-                                  </div>
-                                  <span className="badge badge-slate">
-                                    {meal.dietType === 'Pure Veg (Paneer/Soya/Whey)'
-                                      ? 'Pure Veg'
-                                      : meal.dietType === 'High-Protein Non-Veg'
-                                        ? 'Non-Veg'
-                                        : 'Egg'}
-                                  </span>
-                                </div>
-                                <p style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                                  {meal.description}
-                                </p>
-                                <MacroChips macros={meal.macros} compact />
-                                <div className="tag-list">
-                                  {meal.tags.map((t) => (
-                                    <span key={t} className="tag">
-                                      {t}
-                                    </span>
-                                  ))}
-                                </div>
-                                <button
-                                  className={`btn btn-sm ${
-                                    isPicked ? 'btn-success' : 'btn-outline'
-                                  }`}
-                                  style={{ marginTop: 'auto' }}
-                                  onClick={() => {
-                                    setCustomMealForCustomer(customer.id, slot, meal.id);
-                                    setOpenMenuCategories((prev) => ({
-                                      ...prev,
-                                      [slot]: false,
-                                    }));
-                                  }}
-                                >
-                                  {isPicked ? (
-                                    <>
-                                      <Check size={14} /> Selected for {slot}
-                                    </>
-                                  ) : (
-                                    `Select for ${slot}`
-                                  )}
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
+                        slotMeals.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name} ({m.macros.calories} kcal • {m.macros.protein}g P • {m.macros.fiber}g Fib)
+                          </option>
+                        ))
                       )}
+                    </select>
+                  </div>
+
+                  {selectedMeal && (
+                    <div
+                      style={{
+                        background: 'var(--bg-subtle)',
+                        borderRadius: 10,
+                        padding: 12,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                        marginTop: 'auto',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                        <strong style={{ fontSize: 14 }}>{selectedMeal.name}</strong>
+                        <span className="badge badge-green">Selected</span>
+                      </div>
+                      <p style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                        {selectedMeal.description}
+                      </p>
+                      <MacroChips macros={selectedMeal.macros} compact />
+                      <div className="tag-list">
+                        {selectedMeal.tags.map((t) => (
+                          <span key={t} className="tag">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -764,45 +714,6 @@ export const CustomerPanel: React.FC = () => {
               <div>
                 <strong>Partner Gym:</strong> {gym?.name} ({gym?.area})
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Quick Swap Meal Modal */}
-      {swapSlot && (
-        <div className="modal-backdrop" onClick={() => setSwapSlot(null)}>
-          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-            <h2 style={{ marginBottom: 12 }}>Swap {swapSlot} Meal</h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {state.meals
-                .filter((m) => m.slot === swapSlot && m.active)
-                .map((m) => {
-                  const isCurrent = currentMealIds[swapSlot] === m.id;
-                  return (
-                    <div
-                      key={m.id}
-                      className={`selectable-card ${isCurrent ? 'selected' : ''}`}
-                      style={{ cursor: 'pointer' }}
-                      onClick={() => {
-                        setCustomMealForCustomer(customer.id, swapSlot, m.id);
-                        setSwapSlot(null);
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <strong>{m.name}</strong>
-                        <span className="badge badge-slate">{m.dietType}</span>
-                      </div>
-                      <MacroChips macros={m.macros} compact />
-                    </div>
-                  );
-                })}
             </div>
           </div>
         </div>

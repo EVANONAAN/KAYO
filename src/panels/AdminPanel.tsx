@@ -3,8 +3,6 @@ import {
   Building2,
   CheckCircle2,
   ChefHat,
-  ChevronDown,
-  ChevronUp,
   ClipboardList,
   Dumbbell,
   Flame,
@@ -37,12 +35,12 @@ export const AdminPanel: React.FC = () => {
   } = useKayoStore();
 
   const [tab, setTab] = useState<AdminTab>('overview');
-  const [openDishCategories, setOpenDishCategories] = useState<
-    Record<MealSlot, boolean>
+  const [selectedCatalogDish, setSelectedCatalogDish] = useState<
+    Record<MealSlot, string>
   >({
-    Breakfast: false,
-    Lunch: false,
-    Dinner: false,
+    Breakfast: state.meals.find((m) => m.slot === 'Breakfast')?.id ?? '',
+    Lunch: state.meals.find((m) => m.slot === 'Lunch')?.id ?? '',
+    Dinner: state.meals.find((m) => m.slot === 'Dinner')?.id ?? '',
   });
   const [showNewMealModal, setShowNewMealModal] = useState(false);
   const [showNewPlanModal, setShowNewPlanModal] = useState(false);
@@ -619,27 +617,36 @@ export const AdminPanel: React.FC = () => {
                       {plan.description}
                     </p>
                     <MacroChips macros={totals} />
-                    <div
+                    <details
                       style={{
                         background: 'var(--bg-subtle)',
                         borderRadius: 10,
-                        padding: 10,
+                        padding: '8px 12px',
                         fontSize: 12.5,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 4,
                       }}
                     >
-                      <div>
-                        <strong>Breakfast:</strong> {b?.name ?? '—'}
+                      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
+                        View included 3-meal menu
+                      </summary>
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                          marginTop: 8,
+                        }}
+                      >
+                        <div>
+                          <strong>Breakfast:</strong> {b?.name ?? '—'}
+                        </div>
+                        <div>
+                          <strong>Lunch:</strong> {l?.name ?? '—'}
+                        </div>
+                        <div>
+                          <strong>Dinner:</strong> {d?.name ?? '—'}
+                        </div>
                       </div>
-                      <div>
-                        <strong>Lunch:</strong> {l?.name ?? '—'}
-                      </div>
-                      <div>
-                        <strong>Dinner:</strong> {d?.name ?? '—'}
-                      </div>
-                    </div>
+                    </details>
                   </div>
                 );
               })}
@@ -662,96 +669,77 @@ export const AdminPanel: React.FC = () => {
                 <Plus size={15} /> Add Dish
               </button>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="grid-3">
               {(['Breakfast', 'Lunch', 'Dinner'] as MealSlot[]).map((slot) => {
                 const slotMeals = state.meals.filter((m) => m.slot === slot);
                 const activeCount = slotMeals.filter((m) => m.active).length;
-                const isOpen = openDishCategories[slot];
+                const currentDish =
+                  slotMeals.find((m) => m.id === selectedCatalogDish[slot]) ??
+                  slotMeals[0];
 
                 return (
                   <div
                     key={slot}
-                    className={`category-dropdown ${isOpen ? 'open' : ''}`}
+                    className="selectable-card"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
                   >
-                    <button
-                      type="button"
-                      className="category-dropdown-trigger"
-                      aria-expanded={isOpen}
-                      onClick={() =>
-                        setOpenDishCategories((prev) => ({
-                          ...prev,
-                          [slot]: !prev[slot],
-                        }))
-                      }
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                        <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 16 }}>
-                          {slot} Dishes
-                        </span>
-                        <span className="badge badge-slate">
-                          {slotMeals.length} total
-                        </span>
-                        <span className="badge badge-green">
-                          {activeCount} active
-                        </span>
-                      </div>
-                      <span
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <strong style={{ fontSize: 16 }}>{slot} Menu</strong>
+                      <span className="badge badge-green">
+                        {activeCount}/{slotMeals.length} active
+                      </span>
+                    </div>
+
+                    <div className="field">
+                      <label htmlFor={`admin-dish-${slot}`}>Select {slot} Dish</label>
+                      <select
+                        id={`admin-dish-${slot}`}
+                        value={currentDish?.id ?? ''}
+                        onChange={(e) =>
+                          setSelectedCatalogDish((prev) => ({
+                            ...prev,
+                            [slot]: e.target.value,
+                          }))
+                        }
+                      >
+                        {slotMeals.map((meal) => (
+                          <option key={meal.id} value={meal.id}>
+                            {meal.name} ({meal.macros.protein}g P • {meal.macros.calories} kcal)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {currentDish && (
+                      <div
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: 'var(--kayo-green)',
+                          background: 'var(--bg-subtle)',
+                          borderRadius: 10,
+                          padding: 12,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 8,
+                          marginTop: 'auto',
                         }}
                       >
-                        {isOpen ? 'Collapse' : 'View Category'}
-                        {isOpen ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
-                      </span>
-                    </button>
-
-                    {isOpen && (
-                      <div className="category-dropdown-body" style={{ padding: 0, background: '#ffffff' }}>
-                        <div className="table-wrap">
-                          <table>
-                            <thead>
-                              <tr>
-                                <th>Dish Name</th>
-                                <th>Diet Category</th>
-                                <th>Macros (kcal / P / C / F / Fiber)</th>
-                                <th>Prep</th>
-                                <th>Status</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {slotMeals.map((meal) => (
-                                <tr key={meal.id}>
-                                  <td>
-                                    <div style={{ fontWeight: 700 }}>{meal.name}</div>
-                                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                                      {meal.ingredients.slice(0, 3).join(' • ')}
-                                    </div>
-                                  </td>
-                                  <td style={{ fontSize: 12.5 }}>{meal.dietType}</td>
-                                  <td>
-                                    <MacroChips macros={meal.macros} compact />
-                                  </td>
-                                  <td>{meal.prepMinutes}m</td>
-                                  <td>
-                                    <button
-                                      className={`btn btn-sm ${
-                                        meal.active ? 'btn-outline' : 'btn-primary'
-                                      }`}
-                                      onClick={() => toggleMealActive(meal.id)}
-                                    >
-                                      {meal.active ? 'Active' : 'Enable'}
-                                    </button>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                          <span className="badge badge-slate">{currentDish.dietType}</span>
+                          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                            {currentDish.prepMinutes}m prep
+                          </span>
                         </div>
+                        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                          {currentDish.ingredients.join(' • ')}
+                        </div>
+                        <MacroChips macros={currentDish.macros} compact />
+                        <button
+                          className={`btn btn-sm ${
+                            currentDish.active ? 'btn-outline' : 'btn-primary'
+                          }`}
+                          onClick={() => toggleMealActive(currentDish.id)}
+                        >
+                          {currentDish.active ? 'Active (Click to Disable)' : 'Disabled (Click to Enable)'}
+                        </button>
                       </div>
                     )}
                   </div>
